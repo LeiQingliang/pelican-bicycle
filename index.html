@@ -45,10 +45,13 @@ h1,h2,p,dl,dd {margin:0}
 .hud h1 {font:inherit}
 .route-head {display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:10px 13px;background:transparent;border-radius:15px 15px 0 0}
 #miniMap {height:58px;width:62px;flex:none;display:block;border:1px solid #97aba0;border-radius:8px;background:#bbd2c8}
-.ride-title {display:grid;gap:6px}
+.ride-title {display:grid;gap:6px;min-width:0}
 .ride-title strong {font:700 26px/1.1 var(--serif);letter-spacing:.085em;white-space:nowrap}
 .location {display:flex;align-items:center;gap:7px;font-size:11px;color:#466256;white-space:nowrap}
 .location i {width:3px;height:3px;border-radius:50%;background:#829388}
+#rideGuide {gap:4px;color:#395c46}
+#guideArrow {flex:none;display:inline-grid;place-items:center;width:1em;height:1em;font:700 1em/1 var(--sans);color:#82500e}
+#guideDistance {font-variant-numeric:tabular-nums}
 .route-chevron {height:13px;width:13px;margin-left:auto;color:#5a7164;transition:transform .15s}
 .route-head[aria-expanded=true] .route-chevron {transform:rotate(180deg)}
 .metrics {display:flex;align-items:center;gap:10px;padding:9px 13px 11px;border-top:1px solid #d2d8c8}
@@ -312,9 +315,12 @@ body:not(.bare) #stopSensors {display:none}
 <main id="stage" aria-label="三维骑行场景"><span class="sr">一只系着蓝色围巾的鹈鹕，骑着自行车沿海岸公路前行。</span></main>
 <div id="ui" inert>
   <header class="hud">
-    <h1 aria-label="鹈鹕环岛"><button type="button" id="bRoute" class="route-head" aria-expanded="false" aria-controls="routePanel" aria-label="查看环岛路线" title="查看环岛路线">
+    <h1 aria-label="鹈鹕环岛"><button type="button" id="bRoute" class="route-head" aria-expanded="false" aria-controls="routePanel" aria-label="查看环岛路线" aria-describedby="rideLocation" title="查看环岛路线">
       <canvas id="miniMap" width="128" height="128" aria-hidden="true"></canvas>
-      <span class="ride-title"><strong>鹈鹕环岛</strong><span class="location"><span id="sPlace">棕榈海滩</span><i></i><span id="sLap">第 1 圈</span></span></span>
+      <span class="ride-title"><strong>鹈鹕环岛</strong>
+        <span id="rideLocation" class="location"><span id="sPlace">棕榈海滩</span><i></i><span id="sLap">第 1 圈</span></span>
+        <span id="rideGuide" class="location" hidden><span id="guideArrow" aria-hidden="true">↑</span><span class="sr">前往</span><span id="guideName"></span><span id="guideDistance"></span><span class="sr" id="guideBearing"></span></span>
+      </span>
       <span class="route-chevron glyph" data-icon="down" aria-hidden="true"></span>
     </button></h1>
     <div class="metrics" aria-label="骑行仪表">
@@ -332,7 +338,7 @@ body:not(.bare) #stopSensors {display:none}
       <div class="pop-title"><h2>语音与手势</h2><button class="close" type="button" data-close aria-label="关闭设置">×</button></div>
       <div class="sensor-section">
         <div class="sensor-row"><h3>中文语音</h3><button type="button" id="voiceToggle" aria-pressed="false">开启语音</button></div>
-        <p>一次说一个口令，如“左转”或“刹车”。浏览器可能将音频发送给其语音识别服务。</p>
+        <p>一次说一个口令，如“左转”或“刹车”。开启语音时游戏会静音，关闭后恢复原来的声音设置。浏览器可能将音频发送给其语音识别服务。</p>
         <details class="voice-guide"><summary>查看中文口令</summary><p>左转、右转、回正、加速、减速、刹车、起步、掉头。<br>自由骑行、回到公路、暂停、继续。<br>按铃、展翅、收翅、抛鱼、切换机位、关闭语音。</p></details>
         <p id="voiceState" class="device-state" role="status">未开启</p>
       </div>
@@ -351,13 +357,13 @@ body:not(.bare) #stopSensors {display:none}
       <p class="next-stop"><span>下一处地标</span><strong id="nextName"></strong><span id="nextDist"></span></p>
       <section class="landmarks" aria-labelledby="landmarkTitle">
         <div class="landmark-heading"><h3 id="landmarkTitle">探访手记</h3><span id="stampCount"></span></div>
-        <p id="stampHint">点选目的地，骑到地标附近即可点亮。</p>
+        <p id="stampHint">点地标导航，再点一次取消。抵达附近即可点亮。</p>
         <div id="stampList" role="group" aria-label="选择或取消目的地" aria-describedby="stampHint"></div>
       </section>
     </section>
   </header>
   <nav class="corner" aria-label="场景控制">
-    <button type="button" id="bSound" aria-pressed="false" aria-label="环境声音" title="开启声音 (M)"><span class="glyph" data-icon="mute"></span></button>
+    <button type="button" id="bSound" aria-pressed="false" aria-label="游戏声音" title="开启声音 (M)"><span class="glyph" data-icon="mute"></span></button>
     <button type="button" id="bPause" aria-pressed="false" aria-label="暂停骑行" title="暂停骑行 (P)"><span class="glyph" data-icon="pause"></span></button>
     <button type="button" id="bHelp" aria-expanded="false" aria-controls="help" aria-label="操作指南" title="操作指南"><span class="glyph" data-icon="help"></span></button>
     <button type="button" id="bHide" aria-label="隐藏界面" title="隐藏界面 (H)"><span class="glyph" data-icon="hide"></span></button>
@@ -5175,12 +5181,19 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.appendChild(renderer.domElement);
-let contextLost = false, started = false;
+let contextLost = false, started = false, pageAway = false;
+const sceneActivity = new EventTarget();
+const sceneAvailable = () => !contextLost && !pageAway && !document.hidden;
+const notifySceneActivity = () => sceneActivity.dispatchEvent(new Event('change'));
+document.addEventListener('visibilitychange', notifySceneActivity);
+window.addEventListener('pagehide', () => { pageAway = true; notifySceneActivity(); });
+window.addEventListener('pageshow', () => { pageAway = false; notifySceneActivity(); });
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   contextLost = true;
   renderer.setAnimationLoop(null);
   showRenderIssue('图形连接已中断。恢复连接后将继续本次骑行。');
+  notifySceneActivity();
 });
 canvas.addEventListener('webglcontextrestored', () => {
   if (!started) { location.reload(); return; }
@@ -5196,8 +5209,9 @@ canvas.addEventListener('webglcontextrestored', () => {
     // Restore GPU resources without advancing the ride or resetting its controls.
     renderer.render(scene, camera);
     showScene();
-    syncLoop();
+    notifySceneActivity();
   } catch (error) {
+    contextLost = true;
     console.error(error);
     showRenderIssue('图形连接已恢复，但场景需要重新载入。');
   }
@@ -6070,7 +6084,8 @@ const Props = (() => {
         g.forEach(q => q.applyMatrix4(local)); gl.forEach(q => q.applyMatrix4(local));
         walls.push(g); panes.push(gl);
         for (const s of [1, -1]) if (R() < 0.75) spotsC.push(V(w * 0.8 * s + (R() - 0.5), 0, -d * 0.45).applyMatrix4(local).setY(p.y));
-        Flora.blocked.push({ x: p.x, z: p.z, r: Math.max(w, d) * 0.8, building:true });
+        const roofHeight = roof === 'dome' ? 2.5 : roof === 'gable' ? 1.8 : 1.55;
+        Flora.blocked.push({ x:p.x, z:p.z, r:Math.max(w,d)*.8, building:true, top:p.y+h+roofHeight });
       });
       put(walls, solid); put(panes, glow, false);
     };
@@ -6106,7 +6121,8 @@ const Props = (() => {
       beams = new Group(); beams.position.set(x, y + H + 1.25, z);
       for (const s of [0, PI]) { const b = new Mesh(new THREE.CylinderGeometry(5.2, 0.4, 70, 30, 1, true).rotateZ(-PI / 2).translate(35, 0, 0), beamMat); b.rotation.y = s; beams.add(b); }
       beams.userData.k = beamMat.uniforms.uK; scene.add(beams);
-      Flora.blocked.push({ x, z, r: 4.5, building:true }, { x: hx, z: hz, r: 3.2, building:true });
+      Flora.blocked.push({x,z,r:4.5,building:true,top:y+H+3.9,cameraRadius:1.85},
+        {x:hx,z:hz,r:3.2,building:true,top:y+3.65});
       anim.push(t => { beams.rotation.y = t * 0.55; beams.userData.k.value = Atmos.st.lamp; beams.visible = Atmos.st.lamp > 0.02; });
     };
   }
@@ -7867,8 +7883,10 @@ const Cam = (() => {
   const cur = { az: 120 * DEG, el: 24 * DEG, dist: 13, t: V(0.1, 1, 0), fov: 40 }, goal = { az: 64 * DEG, el: 7 * DEG, dist: 4.5, t: V(0.1, 0.98, 0), fov: 34 };
   const st = { mode: 'side', hd: 0, ease: 1.6, shot: -1, shotT: 0, drag: false, idle: 0, static: null, shake: 0, py: 0 };
   const F = V(), Rr = V(), tgt = V(), pos = V(), R = rng(88);
+  let cameraArmLength = Infinity, freeZoom = 1;
   function set(mode, snap) {
     const p = PRESET[mode]; st.mode = mode; st.shot = -1; st.static = null; st.free = false;
+    cameraArmLength = Infinity;
     if (p.az !== undefined) {
       goal.az = p.az * DEG; goal.el = p.el * DEG; goal.dist = p.dist * portrait(); goal.t.set(...p.t); goal.fov = p.fov; st.ease = 3.2;
       cur.az = goal.az + wrapPi(cur.az - goal.az);
@@ -7905,6 +7923,7 @@ const Cam = (() => {
       }
       if (order[0] === st.shot) order.push(order.shift());
       st.shot = order.shift(); st.shotT = 0; S = SHOTS[st.shot]; st.static = null;
+      cameraArmLength = Infinity;
       if (S.roadside) {
         const f = Path.at(Rider.st.s + S.roadside + Rider.st.v * 1.5, {}), side = R() < 0.5 ? 2.5 : -2.5, x = f.x + f.nx * side, z = f.z + f.nz * side;
         let sx=x, sz=z;
@@ -7923,13 +7942,42 @@ const Cam = (() => {
     if (snap) { goal.az = cur.az; goal.el = cur.el; goal.dist = cur.dist; goal.t.copy(cur.t); goal.fov = cur.fov; }
   }
   const obstacles = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function clear(p) { // 镜头避让树干与房屋
-    for (const o of obstacles) { const dx = p.x - o.x, dz = p.z - o.z; if (dx * dx + dz * dz < o.r * o.r && p.y < o.h) return false; }
-    return true;
+  const arm = V();
+  function avoidObstacles(dt) {
+    arm.subVectors(pos, tgt);
+    const distance = arm.length();
+    if (distance < .001) return;
+    arm.divideScalar(distance);
+    const horizontal = arm.x * arm.x + arm.z * arm.z;
+    if (horizontal < .00001) return;
+    let limit = distance;
+    for (const o of obstacles) {
+      // Intersect the full sight line, even when the desired camera position is past the object.
+      const dx = o.x - tgt.x, dz = o.z - tgt.z;
+      const across = dx * arm.z - dz * arm.x;
+      const discriminant = o.r * o.r * horizontal - across * across;
+      if (discriminant <= 0) continue;
+      const along = dx * arm.x + dz * arm.z, width = Math.sqrt(discriminant);
+      let entry = (along - width) / horizontal;
+      const exit = Math.min(limit, (along + width) / horizontal);
+      if (arm.y < -.00001) entry = Math.max(entry, (o.h - tgt.y) / arm.y);
+      // A panned focus inside an obstacle cannot be made visible by pulling the camera into it.
+      if (entry <= 0 || entry >= exit || tgt.y + arm.y * entry > o.h + .001) continue;
+      limit = Math.max(.05, entry - .15);
+    }
+    // Pull in immediately. Ease back only after regaining a clear line of sight.
+    if (limit < distance || Number.isFinite(cameraArmLength)) {
+      cameraArmLength = Number.isFinite(cameraArmLength) ? Math.min(limit, damp(cameraArmLength, limit, 7, dt)) : limit;
+      pos.copy(tgt).addScaledVector(arm, cameraArmLength);
+      pos.y = Math.max(pos.y, Terrain.groundY(pos.x, pos.z) + .28, .18);
+      if (limit === distance && distance - cameraArmLength < .002) cameraArmLength = Infinity;
+    }
   }
   function init() {
-    for (const b of Flora.blocked) obstacles.push({ x: b.x, z: b.z, r: b.r * 0.9, h: 9 });
-    for (const t of Flora.trees) obstacles.push({ x: t[0], z: t[2], r: 0.9, h: (t[1] || 2) + 3 });
+    for (const b of Flora.blocked) {
+      if (b.building) obstacles.push({x:b.x, z:b.z, r:b.cameraRadius ?? b.r*.9, h:b.top});
+    }
+    for (const t of Flora.trees) obstacles.push({ x: t[0], z: t[2], r: .9, h: t[1] + 3 });
     st.hd = Rider.st.heading; st.py = Rider.root.position.y;
   }
   let shift = 0.045, offsetPx = -1, viewWidth = 0, viewHeight = 0;
@@ -7946,6 +7994,7 @@ const Cam = (() => {
     st.py = damp(st.py, r.y, 9, dt);
     if (PRESET[st.mode].auto) cine(Act.paused ? 0 : dt * (Act.slowmo ? 0.25 : 1));
     else {
+      if (st.free) goal.dist = clamp(freeZoom * portrait(), 1.05, 60);
       st.ease = damp(st.ease, 9, 0.9, dt);
       cur.az += (goal.az - cur.az) * e; cur.el += (goal.el - cur.el) * e; cur.dist += (goal.dist - cur.dist) * e; cur.t.lerp(goal.t, e); cur.fov += (goal.fov - cur.fov) * e;
     }
@@ -7958,13 +8007,12 @@ const Cam = (() => {
     } else if (st.static) {
       pos.copy(st.static); fov = clamp(60 - pos.distanceTo(tgt) * 1.2, 24, 46);
     } else {
-      let d = cur.dist;
-      for (let i = 0; i < 9; i++) {
-        const c = Math.cos(cur.el); pos.copy(tgt).addScaledVector(F, Math.cos(cur.az) * c * d).addScaledVector(Rr, Math.sin(cur.az) * c * d); pos.y += Math.sin(cur.el) * d;
-        if (clear(pos)) break; d *= 0.88;
-      }
+      const d = cur.dist, horizontal = Math.cos(cur.el) * d;
+      pos.copy(tgt).addScaledVector(F, Math.cos(cur.az) * horizontal).addScaledVector(Rr, Math.sin(cur.az) * horizontal);
+      pos.y += Math.sin(cur.el) * d;
     }
     const gy = Math.max(Terrain.groundY(pos.x, pos.z), -0.1) + 0.28; if (pos.y < gy) pos.y = gy;
+    if (!PRESET[st.mode].pov) avoidObstacles(dt);
     // 手持微动
     const h = calm ? 0 : 0.0035 * (0.5 + 0.12 * Rider.st.v) * Math.min(cur.dist, 5);
     if (!PRESET[st.mode].pov) { pos.x += Math.sin(t * 0.9) * h + Math.sin(t * 2.3) * h * 0.4; pos.y += Math.sin(t * 1.1 + 2) * h * 0.8; pos.z += Math.cos(t * 0.8) * h; }
@@ -7986,10 +8034,15 @@ const Cam = (() => {
     }
     st.free = true; st.mode = 'side'; st.static = null; st.shot = -1; st.ease = 14;
     goal.az = cur.az; goal.el = cur.el; goal.dist = cur.dist; goal.t.copy(cur.t); goal.fov = cur.fov;
+    freeZoom = cur.dist / portrait();
     Fx.emit('cam', 'free');
   }
   const orbit = (dx, dy) => { toFree(); goal.az -= dx * 0.0062; goal.el = clamp(goal.el + dy * 0.0048, -8 * DEG, 84 * DEG); };
-  const zoom = k => { toFree(); goal.dist = clamp(goal.dist * k, 1.05, 60); };
+  const zoom = k => {
+    toFree();
+    goal.dist = clamp(freeZoom * portrait() * k, 1.05, 60);
+    freeZoom = goal.dist / portrait();
+  };
   const pan = (dx, dy) => { toFree(); const k = goal.dist * 0.0016; goal.t.y = clamp(goal.t.y + dy * k, 0.1, 3); goal.t.x = clamp(goal.t.x + dx * k * Math.sin(goal.az) * -1, -2.5, 2.5); goal.t.z = clamp(goal.t.z + dx * k * Math.cos(goal.az), -2, 2); };
   return { PRESET, st, cur, goal, set, update, init, orbit, zoom, pan, portrait };
 })();
@@ -8079,7 +8132,7 @@ const RideControl = (() => {
     st.brake=damp(st.brake,st.parked ? 1 : Math.max(0,-st.inputDrive),22,dt);
   }
   addEventListener('blur',clear);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) clear();});
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) clear(); });
   Fx.on('pause',clear);
   Fx.on('rideMode', () => { pulseTime = 0; });
   return {setMode:Rider.setMode, get mode(){return st.mode;}, action, axis, release, clear, update, effort, tapTurn};
@@ -8090,7 +8143,7 @@ const Input = (() => {
   const ray = new THREE.Ray(), L = new THREE.Ray(), v1 = V(), v2 = V(), v3 = V(), inv = new Matrix4();
   const hoverPoint = { x: 0, y: 0 };
   let hover = null, ownsWings = false;
-  const ready = () => document.body.classList.contains('ready');
+  const ready = () => sceneAvailable() && document.body.classList.contains('ready');
   el.style.touchAction = 'none';
   const sphere = (c, r) => { v1.subVectors(c, L.origin); const b = v1.dot(L.direction), d = v1.lengthSq() - b * b; return d < r * r && b > 0 ? b - Math.sqrt(r * r - d) : Infinity; };
   const capsule = (a, b, r) => { const p = v2, s = L.distanceSqToSegment(a, b, p, v3); return s < r * r ? L.origin.distanceTo(p) - r * 0.5 : Infinity; };
@@ -8226,7 +8279,7 @@ const Input = (() => {
     }
   });
   addEventListener('blur', resetInput);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) resetInput(); });
   function readKeyboard() {
     const held=(a,b) => Number(keys.has(a)||keys.has(b));
     const turn = held('KeyD','ArrowRight') - held('KeyA','ArrowLeft');
@@ -8245,24 +8298,32 @@ const Input = (() => {
 
 const Sound = (() => {
   let ac = null, master, noise, sea, wind, tyre, night, on = false, tickAcc = 0, pedalPrev = 0, gullT = 4;
+  let voiceMuted = false, effects;
+  function resetEffects() {
+    if (effects) effects.disconnect();
+    effects = ac.createGain();
+    effects.connect(master);
+  }
   function boot() {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0;
     const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+    resetEffects();
     noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const layer = (type, f, q, g) => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = ac.createGain(); gn.gain.value = g; s.connect(fl); fl.connect(gn); gn.connect(master); s.start(0, Math.random() * 2); return { fl, gn }; };
     sea = layer('lowpass', 520, 0.4, 0.0); sea.hi = layer('bandpass', 2600, 0.5, 0.0); wind = layer('bandpass', 480, 0.6, 0); tyre = layer('bandpass', 1700, 0.8, 0); night = layer('bandpass', 4300, 22, 0);
   }
-  const audible = () => on && !Act.paused && !document.hidden && ac?.state === 'running';
+  const enabled = () => on && !voiceMuted;
+  const audible = () => enabled() && !Act.paused && sceneAvailable() && ac?.state === 'running';
   const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   function tone(type, f0, f1, dur, peak, t = 0, filt) {
     if (!audible()) return; const now = ac.currentTime + t, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur); env(g, now, 0.006, peak, dur);
     if (filt) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = filt; b.Q.value = 2.2; o.connect(b); b.connect(g); } else o.connect(g);
-    g.connect(master); o.start(now); o.stop(now + dur + 0.1);
+    g.connect(effects); o.start(now); o.stop(now + dur + 0.1);
   }
   function burst(f, q, dur, peak, t = 0, f1) {
-    if (!audible()) return; const now = ac.currentTime + t, s = ac.createBufferSource(); s.buffer = noise; const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, now); if (f1) b.frequency.exponentialRampToValueAtTime(f1, now + dur); const g = ac.createGain(); env(g, now, 0.003, peak, dur); s.connect(b); b.connect(g); g.connect(master); s.start(now, Math.random() * 2.5); s.stop(now + dur + 0.05);
+    if (!audible()) return; const now = ac.currentTime + t, s = ac.createBufferSource(); s.buffer = noise; const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, now); if (f1) b.frequency.exponentialRampToValueAtTime(f1, now + dur); const g = ac.createGain(); env(g, now, 0.003, peak, dur); s.connect(b); b.connect(g); g.connect(effects); s.start(now, Math.random() * 2.5); s.stop(now + dur + 0.05);
   }
   const bell = () => { for (const t of [0, 0.13, 0.5, 0.63]) { tone('sine', 2093, 2088, 0.9, 0.16, t); tone('sine', 3322, 3318, 0.6, 0.09, t); tone('sine', 5233, 5230, 0.32, 0.05, t); } };
   const honk = () => { for (const [t, f] of [[0, 150], [0.28, 128]]) { tone('sawtooth', f * 1.25, f, 0.26, 0.5, t, 520); tone('square', f * 1.26, f * 0.98, 0.24, 0.16, t, 900); burst(700, 1.4, 0.2, 0.16, t); } };
@@ -8278,33 +8339,43 @@ const Sound = (() => {
   function sync() {
     clearTimeout(suspendTimer);
     if (!ac || !master) return;
-    const version = ++audioChange, play = on && !document.hidden && !Act.paused;
+    const version = ++audioChange, available = sceneAvailable(), play = enabled() && available && !Act.paused;
     const volume = master.gain;
     volume.cancelScheduledValues(ac.currentTime);
-    volume.setTargetAtTime(play ? 0.85 : 0, ac.currentTime, 0.015);
+    if (voiceMuted || !available) volume.setValueAtTime(0, ac.currentTime);
+    else volume.setTargetAtTime(play ? 0.85 : 0, ac.currentTime, 0.015);
     if (play) {
       ac.resume().catch(() => { if (version === audioChange) failed(); });
     } else {
       const suspend = () => {
         if (version === audioChange) ac.suspend().catch(() => {});
       };
-      if (document.hidden) suspend();
+      if (!available || voiceMuted) suspend();
       else suspendTimer = setTimeout(suspend, 85);
     }
   }
   function toggle(v = !on) {
+    if (voiceMuted) return;
     if (v && !ac) {
       try { boot(); }
       catch {
         if (ac) ac.close().catch(() => {});
-        ac = null; master = null; failed(); return;
+        ac = null; master = null; effects = null; failed(); return;
       }
     }
     on = v; sync(); Fx.emit('sound', on);
   }
+  function muteForVoice(value) {
+    if (voiceMuted === value) return;
+    voiceMuted = value;
+    // Disconnect queued effects so a bell cannot resume mid-ring after listening.
+    if (voiceMuted && effects) resetEffects();
+    sync();
+    Fx.emit('sound', enabled());
+  }
   Fx.on('toggleSound', () => toggle());
   Fx.on('pause', sync);
-  document.addEventListener('visibilitychange', sync);
+  sceneActivity.addEventListener('change', sync);
   function update(dt, t) {
     if (!audible()) return;
     if (Act.slowmo) dt *= 0.25;
@@ -8316,7 +8387,7 @@ const Sound = (() => {
     else { const ph = Math.floor(s.theta / PI); if (ph !== pedalPrev) { pedalPrev = ph; burst(1300, 2.4, 0.05, 0.02 + 0.05 * s.effort); } }
     if ((gullT -= dt) < 0) { gullT = 5 + Math.random() * 9; if (Atmos.st.night < 0.5) gull(0.5 + Math.random() * 0.6); }
   }
-  return { toggle, update, get on() { return on; } };
+  return {toggle, update, muteForVoice, get on() { return enabled(); }, get voiceMuted() { return voiceMuted; }};
 })();
 
 const UI = (() => {
@@ -8473,7 +8544,14 @@ const UI = (() => {
     $('bPause').title = value ? '继续骑行 (P)' : '暂停骑行 (P)';
     $('bPause').setAttribute('aria-label', value ? '继续骑行' : '暂停骑行');
   });
-  Fx.on('sound', value => { pressed('bSound',value); icon($('bSound').firstElementChild, value ? 'sound' : 'mute'); $('bSound').title = value ? '关闭声音 (M)' : '开启声音 (M)'; });
+  Fx.on('sound', value => {
+    const button = $('bSound');
+    pressed('bSound', value);
+    icon(button.firstElementChild, value ? 'sound' : 'mute');
+    button.disabled = Sound.voiceMuted;
+    button.title = Sound.voiceMuted ? '语音模式下游戏已静音' : value ? '关闭声音 (M)' : '开启声音 (M)';
+    button.setAttribute('aria-label', Sound.voiceMuted ? button.title : '游戏声音');
+  });
   Fx.on('paint', name => say('车漆 · ' + name));
   Fx.on('catch', n => { text($('sFish'),n); say('接住了 · 第 ' + n + ' 尾鱼'); });
   Fx.on('hover', hit => {
@@ -8510,6 +8588,10 @@ const UI = (() => {
   function updateStamps() {
     const count=stops.filter(stop=>stop.visited).length;
     text($('stampCount'),count+' / '+stops.length+' 处');
+    $('rideLocation').hidden=Boolean(destination);
+    $('rideGuide').hidden=!destination;
+    $('bRoute').setAttribute('aria-describedby',destination?'rideGuide':'rideLocation');
+    if (destination) text($('guideName'),destination.name);
     for (const stop of stops) {
       stop.button.dataset.visited=String(stop.visited);
       stop.button.setAttribute('aria-pressed',String(destination===stop));
@@ -8518,16 +8600,39 @@ const UI = (() => {
     }
   }
   // The scenic site and its roadside entrance are both valid approaches.
-  function visitDistance(stop,p) {
+  function offsetToVisit(stop,p) {
     const dx=p.x-stop.road.x, dz=p.z-stop.road.z;
     const lateral=clamp(dx*stop.road.nx+dz*stop.road.nz,Math.min(0,stop.offset),Math.max(0,stop.offset));
-    return Math.hypot(dx-lateral*stop.road.nx,dz-lateral*stop.road.nz);
+    return {x:lateral*stop.road.nx-dx, z:lateral*stop.road.nz-dz};
+  }
+  function visitDistance(stop,p) {
+    const offset=offsetToVisit(stop,p);
+    return Math.hypot(offset.x,offset.z);
   }
   for (const stop of stops) stop.button.addEventListener('click',()=>{
     destination=destination===stop ? null : stop;
     updateStamps();
     say(destination?'目的地 · '+destination.name:'已取消目的地');
     refreshRoute(true);
+  });
+  // Arrow keys navigate this two-column list without steering the bicycle behind the map.
+  $('stampList').addEventListener('keydown',event=>{
+    const index=stops.findIndex(stop=>stop.button===event.target);
+    if (index<0 || event.altKey || event.metaKey || event.ctrlKey) return;
+    const last=stops.length-1;
+    const rowStart=index-index%2;
+    let next=index;
+    switch (event.key) {
+      case 'ArrowLeft': if (index%2) next--; break;
+      case 'ArrowRight': if (!(index%2)) next=Math.min(last,index+1); break;
+      case 'ArrowUp': if (index>=2) next-=2; break;
+      case 'ArrowDown': if (rowStart+2<=last) next=Math.min(last,index+2); break;
+      case 'Home': next=0; break;
+      case 'End': next=last; break;
+      default: return;
+    }
+    event.preventDefault(); event.stopPropagation();
+    stops[next].button.focus();
   });
   addEventListener('storage',event=>{
     if (event.key!==null && !stops.some(stop=>stampKey+stop.id===event.key)) return;
@@ -8616,6 +8721,7 @@ const UI = (() => {
   }
   let drawMini,drawRoute;
   const sector = angle => angle>=312 || angle<55 ? '棕榈海滩' : angle<70 ? '栈桥码头' : angle<116 ? '白屋小村' : angle<149 ? '海崖公路' : angle<189 ? '海角灯塔' : angle<266 ? '海崖公路' : '薰衣草田';
+  const bearings=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
   let lastS=st.s, lastMode='';
   function refreshRoute(force = false) {
     if (!force && st.mode==='route' && lastMode===st.mode && lastS===st.s) return;
@@ -8637,6 +8743,15 @@ const UI = (() => {
     }
     drawMini(p);
     text($('sPlace'),sector(Path.degAt(p.x,p.z))); text($('sLap'),free ? '自由探索' : '第 '+lap+' 圈');
+    let remaining;
+    if (destination) {
+      const offset=offsetToVisit(destination,p);
+      remaining=free ? Math.hypot(offset.x,offset.z) : mod(destination.s-st.s,Path.L);
+      const bearing=free ? wrapPi(st.heading+Math.atan2(offset.z,offset.x)) : 0;
+      $('guideArrow').style.transform='rotate('+bearing+'rad)';
+      text($('guideBearing'),free?'车头'+bearings[mod(Math.round(bearing/(PI/4)),8)]:'沿公路前进');
+      text($('guideDistance'),Math.ceil(remaining)+' m');
+    }
     if (!$('routePanel').hidden) {
       if (!drawRoute) drawRoute=chart($('routeMap'),true);
       drawRoute(p);
@@ -8644,7 +8759,7 @@ const UI = (() => {
       if (free && !destination) {
         for (const stop of stops) if (visitDistance(stop,p)<visitDistance(next,p)) next=stop;
       }
-      const distance=free ? visitDistance(next,p) : mod(next.s-st.s,Path.L);
+      const distance=remaining ?? (free ? visitDistance(next,p) : mod(next.s-st.s,Path.L));
       text($('nextName').previousElementSibling, destination ? (free?'目的地方向':'沿公路前往') : (free?'最近地标':'下一处地标'));
       text($('nextName'),next.name); text($('nextDist'),Math.ceil(distance)+' m');
     }
@@ -8735,6 +8850,7 @@ const VoiceControl = (() => {
       previous.onstart = previous.onresult = previous.onerror = previous.onend = null;
       try { previous.abort(); } catch { /* The browser may already have ended the session. */ }
     }
+    Sound.muteForVoice(false);
     render(message);
   }
   function fail(reason) {
@@ -8806,6 +8922,7 @@ const VoiceControl = (() => {
     toggle.addEventListener('click', () => {
       if (enabled) { stop(); return; }
       enabled = true;
+      Sound.muteForVoice(true);
       shortSessions = 0;
       lastResult = null;
       render('等待浏览器启动麦克风，可再次点击取消。');
@@ -8913,7 +9030,7 @@ const GestureControl = (() => {
   }
   function workerReady(s) {
     return new Promise((resolve, reject) => {
-      const worker = s.worker = new Worker(new URL('hand-worker.js?v=2', base));
+      const worker = s.worker = new Worker(new URL('hand-worker.js?v=3', base));
       let ready = false;
       const workerError = reason => {
         if (s !== active) return;
@@ -8942,7 +9059,7 @@ const GestureControl = (() => {
       }
     }
     // Older browsers can run the same detector on a throttled main-thread loop.
-    const {createHandEngine} = await import(new URL('hand-engine.mjs?v=2', base));
+    const {createHandEngine} = await import(new URL('hand-engine.mjs?v=3', base));
     if (s !== active) return;
     const engine = await createHandEngine(event=>loadProgress(s,event),s.abort.signal);
     if (s === active) s.engine = engine;
@@ -9107,7 +9224,7 @@ const GestureControl = (() => {
   stick.addEventListener('pointermove', event => { if (pointer === event.pointerId) steer(event); });
   for (const name of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(name,releasePointer);
   window.addEventListener('blur', () => releasePointer());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releasePointer(); });
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) releasePointer(); });
   Fx.on('pause', () => releasePointer()); Fx.on('rideMode', () => releasePointer());
 
   const voice = byId('voiceToggle'), gesture = byId('gestureToggle'), video = byId('gestureVideo');
@@ -9280,7 +9397,7 @@ Quality.resize();
 
 /* —— 主循环 —— */
 let last = performance.now(), simT = 0;
-function frame(dt) {
+function advanceScene(dt) {
   const sim = Act.paused ? 0 : dt * (Act.slowmo ? 0.25 : 1);
   simT += sim; G.uTime.value = simT;
   Input.update(dt); Act.update(sim);
@@ -9288,6 +9405,11 @@ function frame(dt) {
   Rider.root.updateMatrixWorld(true);
   Props.update(simT, sim); if (sim > 0) Fx.update(simT, sim);
   Cam.update(dt, simT);
+}
+function frame(dt) {
+  // Keep the ride on time during a slow frame without drawing intermediate poses.
+  const steps = Math.max(1, Math.ceil(dt / .05));
+  for (let i = 0; i < steps; i++) advanceScene(dt / steps);
   camera.updateMatrixWorld();
   sun.shadow.focus.copy(Rider.root.position).y += 0.85;
   sky.position.copy(camera.position);
@@ -9333,7 +9455,7 @@ function syncLoop() {
   clearTimeout(idleTimer);
   idleTimer = 0;
   last = performance.now();
-  const visible = started && !manual && !contextLost && !document.hidden;
+  const visible = started && !manual && sceneAvailable();
   renderer.setAnimationLoop(visible ? animate : null);
 }
 function wakePaused() {
@@ -9344,9 +9466,9 @@ function wakePaused() {
 }
 function animate(now) {
   const raw = now - last; last = now;
-  if (manual || contextLost || document.hidden) { syncLoop(); return; }
+  if (manual || !sceneAvailable()) { syncLoop(); return; }
   if (!Act.paused) Quality.tick(raw);
-  frame(clamp(raw / 1000, 0.001, 0.05));
+  frame(clamp(raw / 1000, 0, Act.paused ? .05 : .15));
   if (Act.paused && now >= awakeUntil) {
     renderer.setAnimationLoop(null);
     // A low-frequency frame still picks up direct edits made through window.APP.
@@ -9358,7 +9480,7 @@ for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'input',
 }
 Fx.on('cam', wakePaused);
 Fx.on('pause', () => { awakeUntil = performance.now() + 1500; syncLoop(); });
-document.addEventListener('visibilitychange', syncLoop);
+sceneActivity.addEventListener('change', syncLoop);
 if (matchMedia('(prefers-reduced-motion: reduce)').matches && !Act.paused) {
   Act.pause();
   awakeUntil = 0;
@@ -9367,8 +9489,20 @@ started = true;
 loadBar.style.setProperty('--p', 1);
 showScene();
 syncLoop();
-// 调试/自动化入口：APP.step(秒) 可确定性推进
-window.APP = { THREE, scene, camera, renderer, Atmos, Path, Terrain, G, sun, bloom, grade, Bike, Rider, PEL, Body, Legs, Wings, Head, Plumage, plume, quill, Flora, Props, Fx, Cam, Act, Input, UI, Quality, Sound, RideControl, pause: v => { manual = Boolean(v); syncLoop(); }, step: (sec, h = 1 / 60) => { for (let t = 0; t < sec - 1e-9; t += h) frame(h); } };
+function step(seconds, interval = 1 / 60) {
+  if (!Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(interval) || interval <= 0) {
+    throw new RangeError('Expected a nonnegative duration and a positive frame interval.');
+  }
+  for (let remaining = seconds; remaining > 1e-9; remaining -= interval) {
+    frame(Math.min(interval, remaining));
+  }
+}
+window.APP = {
+  THREE, scene, camera, renderer, Atmos, Path, Terrain, G, sun, bloom, grade,
+  Bike, Rider, PEL, Body, Legs, Wings, Head, Plumage, plume, quill, Flora, Props,
+  Fx, Cam, Act, Input, UI, Quality, Sound, RideControl,
+  pause: value => { manual = Boolean(value); syncLoop(); }, step,
+};
 
 }
 startGame().catch(error => {

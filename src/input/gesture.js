@@ -92,7 +92,7 @@ const GestureControl = (() => {
   }
   function workerReady(s) {
     return new Promise((resolve, reject) => {
-      const worker = s.worker = new Worker(new URL('hand-worker.js?v=2', base));
+      const worker = s.worker = new Worker(new URL('hand-worker.js?v=3', base));
       let ready = false;
       const workerError = reason => {
         if (s !== active) return;
@@ -121,7 +121,7 @@ const GestureControl = (() => {
       }
     }
     // Older browsers can run the same detector on a throttled main-thread loop.
-    const {createHandEngine} = await import(new URL('hand-engine.mjs?v=2', base));
+    const {createHandEngine} = await import(new URL('hand-engine.mjs?v=3', base));
     if (s !== active) return;
     const engine = await createHandEngine(event=>loadProgress(s,event),s.abort.signal);
     if (s === active) s.engine = engine;

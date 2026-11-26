@@ -152,7 +152,14 @@ const UI = (() => {
     $('bPause').title = value ? '继续骑行 (P)' : '暂停骑行 (P)';
     $('bPause').setAttribute('aria-label', value ? '继续骑行' : '暂停骑行');
   });
-  Fx.on('sound', value => { pressed('bSound',value); icon($('bSound').firstElementChild, value ? 'sound' : 'mute'); $('bSound').title = value ? '关闭声音 (M)' : '开启声音 (M)'; });
+  Fx.on('sound', value => {
+    const button = $('bSound');
+    pressed('bSound', value);
+    icon(button.firstElementChild, value ? 'sound' : 'mute');
+    button.disabled = Sound.voiceMuted;
+    button.title = Sound.voiceMuted ? '语音模式下游戏已静音' : value ? '关闭声音 (M)' : '开启声音 (M)';
+    button.setAttribute('aria-label', Sound.voiceMuted ? button.title : '游戏声音');
+  });
   Fx.on('paint', name => say('车漆 · ' + name));
   Fx.on('catch', n => { text($('sFish'),n); say('接住了 · 第 ' + n + ' 尾鱼'); });
   Fx.on('hover', hit => {
@@ -189,6 +196,10 @@ const UI = (() => {
   function updateStamps() {
     const count=stops.filter(stop=>stop.visited).length;
     text($('stampCount'),count+' / '+stops.length+' 处');
+    $('rideLocation').hidden=Boolean(destination);
+    $('rideGuide').hidden=!destination;
+    $('bRoute').setAttribute('aria-describedby',destination?'rideGuide':'rideLocation');
+    if (destination) text($('guideName'),destination.name);
     for (const stop of stops) {
       stop.button.dataset.visited=String(stop.visited);
       stop.button.setAttribute('aria-pressed',String(destination===stop));
@@ -197,16 +208,39 @@ const UI = (() => {
     }
   }
   // The scenic site and its roadside entrance are both valid approaches.
-  function visitDistance(stop,p) {
+  function offsetToVisit(stop,p) {
     const dx=p.x-stop.road.x, dz=p.z-stop.road.z;
     const lateral=clamp(dx*stop.road.nx+dz*stop.road.nz,Math.min(0,stop.offset),Math.max(0,stop.offset));
-    return Math.hypot(dx-lateral*stop.road.nx,dz-lateral*stop.road.nz);
+    return {x:lateral*stop.road.nx-dx, z:lateral*stop.road.nz-dz};
+  }
+  function visitDistance(stop,p) {
+    const offset=offsetToVisit(stop,p);
+    return Math.hypot(offset.x,offset.z);
   }
   for (const stop of stops) stop.button.addEventListener('click',()=>{
     destination=destination===stop ? null : stop;
     updateStamps();
     say(destination?'目的地 · '+destination.name:'已取消目的地');
     refreshRoute(true);
+  });
+  // Arrow keys navigate this two-column list without steering the bicycle behind the map.
+  $('stampList').addEventListener('keydown',event=>{
+    const index=stops.findIndex(stop=>stop.button===event.target);
+    if (index<0 || event.altKey || event.metaKey || event.ctrlKey) return;
+    const last=stops.length-1;
+    const rowStart=index-index%2;
+    let next=index;
+    switch (event.key) {
+      case 'ArrowLeft': if (index%2) next--; break;
+      case 'ArrowRight': if (!(index%2)) next=Math.min(last,index+1); break;
+      case 'ArrowUp': if (index>=2) next-=2; break;
+      case 'ArrowDown': if (rowStart+2<=last) next=Math.min(last,index+2); break;
+      case 'Home': next=0; break;
+      case 'End': next=last; break;
+      default: return;
+    }
+    event.preventDefault(); event.stopPropagation();
+    stops[next].button.focus();
   });
   addEventListener('storage',event=>{
     if (event.key!==null && !stops.some(stop=>stampKey+stop.id===event.key)) return;
@@ -295,6 +329,7 @@ const UI = (() => {
   }
   let drawMini,drawRoute;
   const sector = angle => angle>=312 || angle<55 ? '棕榈海滩' : angle<70 ? '栈桥码头' : angle<116 ? '白屋小村' : angle<149 ? '海崖公路' : angle<189 ? '海角灯塔' : angle<266 ? '海崖公路' : '薰衣草田';
+  const bearings=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
   let lastS=st.s, lastMode='';
   function refreshRoute(force = false) {
     if (!force && st.mode==='route' && lastMode===st.mode && lastS===st.s) return;
@@ -316,6 +351,15 @@ const UI = (() => {
     }
     drawMini(p);
     text($('sPlace'),sector(Path.degAt(p.x,p.z))); text($('sLap'),free ? '自由探索' : '第 '+lap+' 圈');
+    let remaining;
+    if (destination) {
+      const offset=offsetToVisit(destination,p);
+      remaining=free ? Math.hypot(offset.x,offset.z) : mod(destination.s-st.s,Path.L);
+      const bearing=free ? wrapPi(st.heading+Math.atan2(offset.z,offset.x)) : 0;
+      $('guideArrow').style.transform='rotate('+bearing+'rad)';
+      text($('guideBearing'),free?'车头'+bearings[mod(Math.round(bearing/(PI/4)),8)]:'沿公路前进');
+      text($('guideDistance'),Math.ceil(remaining)+' m');
+    }
     if (!$('routePanel').hidden) {
       if (!drawRoute) drawRoute=chart($('routeMap'),true);
       drawRoute(p);
@@ -323,7 +367,7 @@ const UI = (() => {
       if (free && !destination) {
         for (const stop of stops) if (visitDistance(stop,p)<visitDistance(next,p)) next=stop;
       }
-      const distance=free ? visitDistance(next,p) : mod(next.s-st.s,Path.L);
+      const distance=remaining ?? (free ? visitDistance(next,p) : mod(next.s-st.s,Path.L));
       text($('nextName').previousElementSibling, destination ? (free?'目的地方向':'沿公路前往') : (free?'最近地标':'下一处地标'));
       text($('nextName'),next.name); text($('nextDist'),Math.ceil(distance)+' m');
     }

@@ -2,6 +2,29 @@ const {after, before, test} = require('node:test');
 const assert = require('node:assert/strict');
 const {startGame} = require('./browser-fixture.cjs');
 
+test('a low frame rate advances real riding time and draws each frame once', async t => {
+  const {page} = await openGame(t, {viewport:{width:720,height:480}});
+  const result = await page.evaluate(() => {
+    const {renderer,Rider} = APP;
+    APP.pause(true);
+    let animate, draws=0;
+    renderer.setAnimationLoop = callback => { animate=callback; };
+    renderer.render = () => { draws++; };
+    APP.pause(false);
+    const start=performance.now(), before=Rider.st.t;
+    for (let i=1; i<=10; i++) animate(start+i*100);
+    const elapsed=Rider.st.t-before, rendered=draws, previous=Rider.st.t;
+    animate(start+5000);
+    const afterStall=Rider.st.t-previous, startStep=Rider.st.t;
+    APP.step(.025,.02);
+    return {elapsed,rendered,afterStall,stepped:Rider.st.t-startStep};
+  });
+  assert.ok(Math.abs(result.elapsed-1)<.02, JSON.stringify(result));
+  assert.equal(result.rendered,10);
+  assert.ok(result.afterStall<=.151);
+  assert.ok(Math.abs(result.stepped-.025)<1e-7);
+});
+
 let game;
 before(async () => { game = await startGame(); });
 after(() => game?.close());

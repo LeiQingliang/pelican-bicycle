@@ -27,10 +27,13 @@ h1,h2,p,dl,dd {margin:0}
 .hud h1 {font:inherit}
 .route-head {display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:10px 13px;background:transparent;border-radius:15px 15px 0 0}
 #miniMap {height:58px;width:62px;flex:none;display:block;border:1px solid #97aba0;border-radius:8px;background:#bbd2c8}
-.ride-title {display:grid;gap:6px}
+.ride-title {display:grid;gap:6px;min-width:0}
 .ride-title strong {font:700 26px/1.1 var(--serif);letter-spacing:.085em;white-space:nowrap}
 .location {display:flex;align-items:center;gap:7px;font-size:11px;color:#466256;white-space:nowrap}
 .location i {width:3px;height:3px;border-radius:50%;background:#829388}
+#rideGuide {gap:4px;color:#395c46}
+#guideArrow {flex:none;display:inline-grid;place-items:center;width:1em;height:1em;font:700 1em/1 var(--sans);color:#82500e}
+#guideDistance {font-variant-numeric:tabular-nums}
 .route-chevron {height:13px;width:13px;margin-left:auto;color:#5a7164;transition:transform .15s}
 .route-head[aria-expanded=true] .route-chevron {transform:rotate(180deg)}
 .metrics {display:flex;align-items:center;gap:10px;padding:9px 13px 11px;border-top:1px solid #d2d8c8}

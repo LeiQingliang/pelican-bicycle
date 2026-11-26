@@ -133,7 +133,7 @@ Quality.resize();
 
 /* —— 主循环 —— */
 let last = performance.now(), simT = 0;
-function frame(dt) {
+function advanceScene(dt) {
   const sim = Act.paused ? 0 : dt * (Act.slowmo ? 0.25 : 1);
   simT += sim; G.uTime.value = simT;
   Input.update(dt); Act.update(sim);
@@ -141,6 +141,11 @@ function frame(dt) {
   Rider.root.updateMatrixWorld(true);
   Props.update(simT, sim); if (sim > 0) Fx.update(simT, sim);
   Cam.update(dt, simT);
+}
+function frame(dt) {
+  // Keep the ride on time during a slow frame without drawing intermediate poses.
+  const steps = Math.max(1, Math.ceil(dt / .05));
+  for (let i = 0; i < steps; i++) advanceScene(dt / steps);
   camera.updateMatrixWorld();
   sun.shadow.focus.copy(Rider.root.position).y += 0.85;
   sky.position.copy(camera.position);
@@ -186,7 +191,7 @@ function syncLoop() {
   clearTimeout(idleTimer);
   idleTimer = 0;
   last = performance.now();
-  const visible = started && !manual && !contextLost && !document.hidden;
+  const visible = started && !manual && sceneAvailable();
   renderer.setAnimationLoop(visible ? animate : null);
 }
 function wakePaused() {
@@ -197,9 +202,9 @@ function wakePaused() {
 }
 function animate(now) {
   const raw = now - last; last = now;
-  if (manual || contextLost || document.hidden) { syncLoop(); return; }
+  if (manual || !sceneAvailable()) { syncLoop(); return; }
   if (!Act.paused) Quality.tick(raw);
-  frame(clamp(raw / 1000, 0.001, 0.05));
+  frame(clamp(raw / 1000, 0, Act.paused ? .05 : .15));
   if (Act.paused && now >= awakeUntil) {
     renderer.setAnimationLoop(null);
     // A low-frequency frame still picks up direct edits made through window.APP.
@@ -211,7 +216,7 @@ for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'input',
 }
 Fx.on('cam', wakePaused);
 Fx.on('pause', () => { awakeUntil = performance.now() + 1500; syncLoop(); });
-document.addEventListener('visibilitychange', syncLoop);
+sceneActivity.addEventListener('change', syncLoop);
 if (matchMedia('(prefers-reduced-motion: reduce)').matches && !Act.paused) {
   Act.pause();
   awakeUntil = 0;
@@ -220,5 +225,17 @@ started = true;
 loadBar.style.setProperty('--p', 1);
 showScene();
 syncLoop();
-// 调试/自动化入口：APP.step(秒) 可确定性推进
-window.APP = { THREE, scene, camera, renderer, Atmos, Path, Terrain, G, sun, bloom, grade, Bike, Rider, PEL, Body, Legs, Wings, Head, Plumage, plume, quill, Flora, Props, Fx, Cam, Act, Input, UI, Quality, Sound, RideControl, pause: v => { manual = Boolean(v); syncLoop(); }, step: (sec, h = 1 / 60) => { for (let t = 0; t < sec - 1e-9; t += h) frame(h); } };
+function step(seconds, interval = 1 / 60) {
+  if (!Number.isFinite(seconds) || seconds < 0 || !Number.isFinite(interval) || interval <= 0) {
+    throw new RangeError('Expected a nonnegative duration and a positive frame interval.');
+  }
+  for (let remaining = seconds; remaining > 1e-9; remaining -= interval) {
+    frame(Math.min(interval, remaining));
+  }
+}
+window.APP = {
+  THREE, scene, camera, renderer, Atmos, Path, Terrain, G, sun, bloom, grade,
+  Bike, Rider, PEL, Body, Legs, Wings, Head, Plumage, plume, quill, Flora, Props,
+  Fx, Cam, Act, Input, UI, Quality, Sound, RideControl,
+  pause: value => { manual = Boolean(value); syncLoop(); }, step,
+};

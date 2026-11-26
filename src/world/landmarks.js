@@ -55,7 +55,8 @@ const Props = (() => {
         g.forEach(q => q.applyMatrix4(local)); gl.forEach(q => q.applyMatrix4(local));
         walls.push(g); panes.push(gl);
         for (const s of [1, -1]) if (R() < 0.75) spotsC.push(V(w * 0.8 * s + (R() - 0.5), 0, -d * 0.45).applyMatrix4(local).setY(p.y));
-        Flora.blocked.push({ x: p.x, z: p.z, r: Math.max(w, d) * 0.8, building:true });
+        const roofHeight = roof === 'dome' ? 2.5 : roof === 'gable' ? 1.8 : 1.55;
+        Flora.blocked.push({ x:p.x, z:p.z, r:Math.max(w,d)*.8, building:true, top:p.y+h+roofHeight });
       });
       put(walls, solid); put(panes, glow, false);
     };
@@ -91,7 +92,8 @@ const Props = (() => {
       beams = new Group(); beams.position.set(x, y + H + 1.25, z);
       for (const s of [0, PI]) { const b = new Mesh(new THREE.CylinderGeometry(5.2, 0.4, 70, 30, 1, true).rotateZ(-PI / 2).translate(35, 0, 0), beamMat); b.rotation.y = s; beams.add(b); }
       beams.userData.k = beamMat.uniforms.uK; scene.add(beams);
-      Flora.blocked.push({ x, z, r: 4.5, building:true }, { x: hx, z: hz, r: 3.2, building:true });
+      Flora.blocked.push({x,z,r:4.5,building:true,top:y+H+3.9,cameraRadius:1.85},
+        {x:hx,z:hz,r:3.2,building:true,top:y+3.65});
       anim.push(t => { beams.rotation.y = t * 0.55; beams.userData.k.value = Atmos.st.lamp; beams.visible = Atmos.st.lamp > 0.02; });
     };
   }

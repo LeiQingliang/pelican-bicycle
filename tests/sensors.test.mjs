@@ -41,13 +41,14 @@ async function openGame(t) {
     };
     class Recognition {
       start() {
+        qa.recognition = this;
         const results = [];
         qa.say = text => {
           const result = Object.assign([{transcript: text}], {isFinal: true});
           results.push(result);
           this.onresult?.({resultIndex: results.length - 1, results});
         };
-        queueMicrotask(() => this.onstart?.());
+        if (!qa.deferVoice) queueMicrotask(() => this.onstart?.());
       }
       abort() { qa.say = null; }
     }
@@ -78,6 +79,120 @@ async function openGame(t) {
   await page.locator('#sensorMenu').click();
   return {page, errors};
 }
+
+test('voice takes immediate audio priority through reconnection and restores the previous sound setting', async t => {
+  const {page, errors} = await openGame(t);
+  const voice = page.locator('#voiceToggle'), sound = page.locator('#bSound');
+  await page.evaluate(() => {
+    // Freeze the simulation before enabling sound, so the analyser measures only the bell.
+    APP.pause(true);
+    sensorTest.deferVoice = true;
+    sensorTest.tones = 0;
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); sensorTest.audio = this; }
+      createGain() {
+        const gain = super.createGain();
+        sensorTest.master ??= gain;
+        return gain;
+      }
+      createOscillator() { sensorTest.tones++; return super.createOscillator(); }
+    };
+  });
+  // Requesting and cancelling voice while originally silent must never start playback.
+  await voice.click();
+  assert.ok(await sound.isDisabled());
+  await voice.click();
+  assert.deepEqual(await page.evaluate(() => [APP.Sound.on, !!sensorTest.audio]), [false, false]);
+
+  await page.keyboard.press('m');
+  await page.waitForFunction(() => APP.Sound.on && sensorTest.audio.state === 'running' && sensorTest.master.gain.value > .5);
+  await page.evaluate(() => {
+    const analyser = sensorTest.audio.createAnalyser();
+    analyser.fftSize = 256;
+    sensorTest.master.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    sensorTest.level = () => {
+      analyser.getFloatTimeDomainData(samples);
+      return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    };
+    APP.Act.bell();
+  });
+  await page.waitForFunction(() => sensorTest.level() > .02);
+  await page.evaluate(() => { APP.Act.bell(); document.getElementById('voiceToggle').click(); });
+  // The mock has not granted microphone permission or fired onstart yet.
+  assert.equal(await page.evaluate(() => APP.Sound.on), false);
+  assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+  assert.ok(await sound.isDisabled());
+  await page.waitForFunction(() => sensorTest.audio.state === 'suspended' || sensorTest.master.gain.value < .01);
+  await page.evaluate(() => {
+    sensorTest.recognition.onstart();
+    sensorTest.previous = sensorTest.recognition;
+    sensorTest.recognition.onend();
+  });
+  await page.keyboard.press('m');
+  await page.waitForFunction(() => sensorTest.recognition !== sensorTest.previous);
+  assert.equal(await page.evaluate(() => APP.Sound.on), false);
+  const newTones = await page.evaluate(() => {
+    sensorTest.recognition.onstart();
+    const before = sensorTest.tones;
+    sensorTest.say('按铃');
+    return sensorTest.tones - before;
+  });
+  assert.equal(newTones, 0);
+  await page.evaluate(() => sensorTest.say('关闭语音'));
+  await page.waitForFunction(() => APP.Sound.on && sensorTest.audio.state === 'running' && sensorTest.master.gain.value > .5);
+  const peakAfterRestart = await page.evaluate(async () => {
+    let peak = 0;
+    const until = sensorTest.audio.currentTime + .78;
+    while (sensorTest.audio.currentTime < until) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+      peak = Math.max(peak, sensorTest.level());
+    }
+    return peak;
+  });
+  assert.ok(peakAfterRestart < .001, 'The queued bell must not replay when leaving voice mode');
+  assert.ok(await sound.isEnabled());
+  assert.equal(await sound.getAttribute('aria-pressed'), 'true');
+  await voice.click();
+  await page.evaluate(() => sensorTest.recognition.onerror({error: 'not-allowed'}));
+  await page.waitForFunction(() => APP.Sound.on && voiceToggle.getAttribute('aria-pressed') === 'false');
+  assert.ok(await sound.isEnabled());
+  assert.equal(await page.evaluate(() => sensorTest.calls), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('returning to the page or restoring graphics resumes the ride without stale controls or an open microphone', async t => {
+  const {page, errors} = await openGame(t);
+  await page.evaluate(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); sensorTest.audio = this; }
+    };
+  });
+  await page.keyboard.press('m');
+  await page.waitForFunction(() => sensorTest.audio?.state === 'running');
+  for (const reason of ['page', 'graphics']) {
+    await page.locator('#voiceToggle').click();
+    await page.keyboard.down('d');
+    await page.waitForFunction(() => !APP.Sound.on && APP.Rider.st.inputTurn === 1);
+    await page.evaluate(reason => {
+      if (reason === 'page') window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}));
+      else APP.renderer.forceContextLoss();
+    }, reason);
+    await page.waitForFunction(() => voiceToggle.getAttribute('aria-pressed') === 'false' &&
+      sensorTest.audio.state === 'suspended' && !APP.Input.keys.size && APP.Rider.st.inputTurn === 0);
+    const distance = await page.evaluate(() => APP.Rider.st.dist);
+    await page.waitForTimeout(180);
+    assert.equal(await page.evaluate(() => APP.Rider.st.dist), distance);
+    await page.evaluate(reason => {
+      if (reason === 'page') window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+      else APP.renderer.forceContextRestore();
+    }, reason);
+    await page.waitForFunction(d => APP.Rider.st.dist > d && sensorTest.audio.state === 'running', distance, {timeout:120000});
+    assert.deepEqual(await page.evaluate(() => [APP.Rider.st.inputTurn, APP.Sound.on, voiceToggle.getAttribute('aria-pressed')]), [0,true,'false']);
+    await page.keyboard.up('d');
+  }
+  assert.deepEqual(errors, []);
+});
 
 test('hand steering combines with acceleration and braking, and a held thumb respects an explicit stop', async t => {
   const {page, errors} = await openGame(t);

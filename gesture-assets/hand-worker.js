@@ -3,7 +3,7 @@ let engine;
 self.onmessage = async ({data}) => {
   try {
     if (data.type === 'init') {
-      const {createHandEngine} = await import('./hand-engine.mjs?v=2');
+      const {createHandEngine} = await import('./hand-engine.mjs?v=3');
       engine = await createHandEngine(event => self.postMessage({type:'progress',event}));
       self.postMessage({type:'ready'});
     } else if (data.type === 'frame') {

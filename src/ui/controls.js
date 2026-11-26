@@ -58,7 +58,7 @@
   stick.addEventListener('pointermove', event => { if (pointer === event.pointerId) steer(event); });
   for (const name of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(name,releasePointer);
   window.addEventListener('blur', () => releasePointer());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releasePointer(); });
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) releasePointer(); });
   Fx.on('pause', () => releasePointer()); Fx.on('rideMode', () => releasePointer());
 
   const voice = byId('voiceToggle'), gesture = byId('gestureToggle'), video = byId('gestureVideo');

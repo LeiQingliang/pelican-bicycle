@@ -72,6 +72,7 @@ class Distribution(unittest.TestCase):
             names = [f"{pack['prefix']}-{i}.bin" for i in range((pack["gzipBytes"] + part_size - 1) // part_size)]
             expected_parts.update(names)
             chunks = [ (asset_dir / "packed" / name).read_bytes() for name in names ]
+            self.assertEqual([hashlib.sha256(chunk).hexdigest() for chunk in chunks], pack["partSha256"])
             self.assertTrue(all(len(chunk) == part_size for chunk in chunks[:-1]))
             packed = b"".join(chunks)
             self.assertEqual(len(packed), pack["gzipBytes"])

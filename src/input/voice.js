@@ -68,6 +68,7 @@ const VoiceControl = (() => {
       previous.onstart = previous.onresult = previous.onerror = previous.onend = null;
       try { previous.abort(); } catch { /* The browser may already have ended the session. */ }
     }
+    Sound.muteForVoice(false);
     render(message);
   }
   function fail(reason) {
@@ -139,6 +140,7 @@ const VoiceControl = (() => {
     toggle.addEventListener('click', () => {
       if (enabled) { stop(); return; }
       enabled = true;
+      Sound.muteForVoice(true);
       shortSessions = 0;
       lastResult = null;
       render('等待浏览器启动麦克风，可再次点击取消。');

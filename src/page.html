@@ -22,9 +22,12 @@
 <main id="stage" aria-label="三维骑行场景"><span class="sr">一只系着蓝色围巾的鹈鹕，骑着自行车沿海岸公路前行。</span></main>
 <div id="ui" inert>
   <header class="hud">
-    <h1 aria-label="鹈鹕环岛"><button type="button" id="bRoute" class="route-head" aria-expanded="false" aria-controls="routePanel" aria-label="查看环岛路线" title="查看环岛路线">
+    <h1 aria-label="鹈鹕环岛"><button type="button" id="bRoute" class="route-head" aria-expanded="false" aria-controls="routePanel" aria-label="查看环岛路线" aria-describedby="rideLocation" title="查看环岛路线">
       <canvas id="miniMap" width="128" height="128" aria-hidden="true"></canvas>
-      <span class="ride-title"><strong>鹈鹕环岛</strong><span class="location"><span id="sPlace">棕榈海滩</span><i></i><span id="sLap">第 1 圈</span></span></span>
+      <span class="ride-title"><strong>鹈鹕环岛</strong>
+        <span id="rideLocation" class="location"><span id="sPlace">棕榈海滩</span><i></i><span id="sLap">第 1 圈</span></span>
+        <span id="rideGuide" class="location" hidden><span id="guideArrow" aria-hidden="true">↑</span><span class="sr">前往</span><span id="guideName"></span><span id="guideDistance"></span><span class="sr" id="guideBearing"></span></span>
+      </span>
       <span class="route-chevron glyph" data-icon="down" aria-hidden="true"></span>
     </button></h1>
     <div class="metrics" aria-label="骑行仪表">
@@ -42,7 +45,7 @@
       <div class="pop-title"><h2>语音与手势</h2><button class="close" type="button" data-close aria-label="关闭设置">×</button></div>
       <div class="sensor-section">
         <div class="sensor-row"><h3>中文语音</h3><button type="button" id="voiceToggle" aria-pressed="false">开启语音</button></div>
-        <p>一次说一个口令，如“左转”或“刹车”。浏览器可能将音频发送给其语音识别服务。</p>
+        <p>一次说一个口令，如“左转”或“刹车”。开启语音时游戏会静音，关闭后恢复原来的声音设置。浏览器可能将音频发送给其语音识别服务。</p>
         <details class="voice-guide"><summary>查看中文口令</summary><p>左转、右转、回正、加速、减速、刹车、起步、掉头。<br>自由骑行、回到公路、暂停、继续。<br>按铃、展翅、收翅、抛鱼、切换机位、关闭语音。</p></details>
         <p id="voiceState" class="device-state" role="status">未开启</p>
       </div>
@@ -61,13 +64,13 @@
       <p class="next-stop"><span>下一处地标</span><strong id="nextName"></strong><span id="nextDist"></span></p>
       <section class="landmarks" aria-labelledby="landmarkTitle">
         <div class="landmark-heading"><h3 id="landmarkTitle">探访手记</h3><span id="stampCount"></span></div>
-        <p id="stampHint">点选目的地，骑到地标附近即可点亮。</p>
+        <p id="stampHint">点地标导航，再点一次取消。抵达附近即可点亮。</p>
         <div id="stampList" role="group" aria-label="选择或取消目的地" aria-describedby="stampHint"></div>
       </section>
     </section>
   </header>
   <nav class="corner" aria-label="场景控制">
-    <button type="button" id="bSound" aria-pressed="false" aria-label="环境声音" title="开启声音 (M)"><span class="glyph" data-icon="mute"></span></button>
+    <button type="button" id="bSound" aria-pressed="false" aria-label="游戏声音" title="开启声音 (M)"><span class="glyph" data-icon="mute"></span></button>
     <button type="button" id="bPause" aria-pressed="false" aria-label="暂停骑行" title="暂停骑行 (P)"><span class="glyph" data-icon="pause"></span></button>
     <button type="button" id="bHelp" aria-expanded="false" aria-controls="help" aria-label="操作指南" title="操作指南"><span class="glyph" data-icon="help"></span></button>
     <button type="button" id="bHide" aria-label="隐藏界面" title="隐藏界面 (H)"><span class="glyph" data-icon="hide"></span></button>

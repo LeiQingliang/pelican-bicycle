@@ -1,5 +1,5 @@
 import { FilesetResolver, GestureRecognizer } from './vision_bundle.mjs';
-import { loadModelFiles } from './download.mjs';
+import { loadModelFiles } from './download.mjs?v=3';
 
 // The classifier can label the back of an open hand as "None". Its detected
 // finger joints still give an orientation-independent test for an extended palm.
@@ -21,7 +21,10 @@ export async function createHandEngine(progress = () => {}, signal) {
   const simd = !fileset.wasmBinaryPath.includes('nosimd');
   let binary;
   try { binary = await loadModelFiles(simd,progress,signal); }
-  catch { throw Error('gesture-download'); }
+  catch (error) {
+    if (signal?.aborted) throw error;
+    throw Error('gesture-download');
+  }
   if (signal?.aborted) throw new DOMException('Cancelled','AbortError');
   const wasmURL = URL.createObjectURL(new Blob([binary.wasm],{type:'application/wasm'}));
   fileset.wasmBinaryPath = wasmURL;

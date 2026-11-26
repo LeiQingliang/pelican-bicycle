@@ -12,8 +12,10 @@ const Cam = (() => {
   const cur = { az: 120 * DEG, el: 24 * DEG, dist: 13, t: V(0.1, 1, 0), fov: 40 }, goal = { az: 64 * DEG, el: 7 * DEG, dist: 4.5, t: V(0.1, 0.98, 0), fov: 34 };
   const st = { mode: 'side', hd: 0, ease: 1.6, shot: -1, shotT: 0, drag: false, idle: 0, static: null, shake: 0, py: 0 };
   const F = V(), Rr = V(), tgt = V(), pos = V(), R = rng(88);
+  let cameraArmLength = Infinity, freeZoom = 1;
   function set(mode, snap) {
     const p = PRESET[mode]; st.mode = mode; st.shot = -1; st.static = null; st.free = false;
+    cameraArmLength = Infinity;
     if (p.az !== undefined) {
       goal.az = p.az * DEG; goal.el = p.el * DEG; goal.dist = p.dist * portrait(); goal.t.set(...p.t); goal.fov = p.fov; st.ease = 3.2;
       cur.az = goal.az + wrapPi(cur.az - goal.az);
@@ -50,6 +52,7 @@ const Cam = (() => {
       }
       if (order[0] === st.shot) order.push(order.shift());
       st.shot = order.shift(); st.shotT = 0; S = SHOTS[st.shot]; st.static = null;
+      cameraArmLength = Infinity;
       if (S.roadside) {
         const f = Path.at(Rider.st.s + S.roadside + Rider.st.v * 1.5, {}), side = R() < 0.5 ? 2.5 : -2.5, x = f.x + f.nx * side, z = f.z + f.nz * side;
         let sx=x, sz=z;
@@ -68,13 +71,42 @@ const Cam = (() => {
     if (snap) { goal.az = cur.az; goal.el = cur.el; goal.dist = cur.dist; goal.t.copy(cur.t); goal.fov = cur.fov; }
   }
   const obstacles = [], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function clear(p) { // 镜头避让树干与房屋
-    for (const o of obstacles) { const dx = p.x - o.x, dz = p.z - o.z; if (dx * dx + dz * dz < o.r * o.r && p.y < o.h) return false; }
-    return true;
+  const arm = V();
+  function avoidObstacles(dt) {
+    arm.subVectors(pos, tgt);
+    const distance = arm.length();
+    if (distance < .001) return;
+    arm.divideScalar(distance);
+    const horizontal = arm.x * arm.x + arm.z * arm.z;
+    if (horizontal < .00001) return;
+    let limit = distance;
+    for (const o of obstacles) {
+      // Intersect the full sight line, even when the desired camera position is past the object.
+      const dx = o.x - tgt.x, dz = o.z - tgt.z;
+      const across = dx * arm.z - dz * arm.x;
+      const discriminant = o.r * o.r * horizontal - across * across;
+      if (discriminant <= 0) continue;
+      const along = dx * arm.x + dz * arm.z, width = Math.sqrt(discriminant);
+      let entry = (along - width) / horizontal;
+      const exit = Math.min(limit, (along + width) / horizontal);
+      if (arm.y < -.00001) entry = Math.max(entry, (o.h - tgt.y) / arm.y);
+      // A panned focus inside an obstacle cannot be made visible by pulling the camera into it.
+      if (entry <= 0 || entry >= exit || tgt.y + arm.y * entry > o.h + .001) continue;
+      limit = Math.max(.05, entry - .15);
+    }
+    // Pull in immediately. Ease back only after regaining a clear line of sight.
+    if (limit < distance || Number.isFinite(cameraArmLength)) {
+      cameraArmLength = Number.isFinite(cameraArmLength) ? Math.min(limit, damp(cameraArmLength, limit, 7, dt)) : limit;
+      pos.copy(tgt).addScaledVector(arm, cameraArmLength);
+      pos.y = Math.max(pos.y, Terrain.groundY(pos.x, pos.z) + .28, .18);
+      if (limit === distance && distance - cameraArmLength < .002) cameraArmLength = Infinity;
+    }
   }
   function init() {
-    for (const b of Flora.blocked) obstacles.push({ x: b.x, z: b.z, r: b.r * 0.9, h: 9 });
-    for (const t of Flora.trees) obstacles.push({ x: t[0], z: t[2], r: 0.9, h: (t[1] || 2) + 3 });
+    for (const b of Flora.blocked) {
+      if (b.building) obstacles.push({x:b.x, z:b.z, r:b.cameraRadius ?? b.r*.9, h:b.top});
+    }
+    for (const t of Flora.trees) obstacles.push({ x: t[0], z: t[2], r: .9, h: t[1] + 3 });
     st.hd = Rider.st.heading; st.py = Rider.root.position.y;
   }
   let shift = 0.045, offsetPx = -1, viewWidth = 0, viewHeight = 0;
@@ -91,6 +123,7 @@ const Cam = (() => {
     st.py = damp(st.py, r.y, 9, dt);
     if (PRESET[st.mode].auto) cine(Act.paused ? 0 : dt * (Act.slowmo ? 0.25 : 1));
     else {
+      if (st.free) goal.dist = clamp(freeZoom * portrait(), 1.05, 60);
       st.ease = damp(st.ease, 9, 0.9, dt);
       cur.az += (goal.az - cur.az) * e; cur.el += (goal.el - cur.el) * e; cur.dist += (goal.dist - cur.dist) * e; cur.t.lerp(goal.t, e); cur.fov += (goal.fov - cur.fov) * e;
     }
@@ -103,13 +136,12 @@ const Cam = (() => {
     } else if (st.static) {
       pos.copy(st.static); fov = clamp(60 - pos.distanceTo(tgt) * 1.2, 24, 46);
     } else {
-      let d = cur.dist;
-      for (let i = 0; i < 9; i++) {
-        const c = Math.cos(cur.el); pos.copy(tgt).addScaledVector(F, Math.cos(cur.az) * c * d).addScaledVector(Rr, Math.sin(cur.az) * c * d); pos.y += Math.sin(cur.el) * d;
-        if (clear(pos)) break; d *= 0.88;
-      }
+      const d = cur.dist, horizontal = Math.cos(cur.el) * d;
+      pos.copy(tgt).addScaledVector(F, Math.cos(cur.az) * horizontal).addScaledVector(Rr, Math.sin(cur.az) * horizontal);
+      pos.y += Math.sin(cur.el) * d;
     }
     const gy = Math.max(Terrain.groundY(pos.x, pos.z), -0.1) + 0.28; if (pos.y < gy) pos.y = gy;
+    if (!PRESET[st.mode].pov) avoidObstacles(dt);
     // 手持微动
     const h = calm ? 0 : 0.0035 * (0.5 + 0.12 * Rider.st.v) * Math.min(cur.dist, 5);
     if (!PRESET[st.mode].pov) { pos.x += Math.sin(t * 0.9) * h + Math.sin(t * 2.3) * h * 0.4; pos.y += Math.sin(t * 1.1 + 2) * h * 0.8; pos.z += Math.cos(t * 0.8) * h; }
@@ -131,10 +163,15 @@ const Cam = (() => {
     }
     st.free = true; st.mode = 'side'; st.static = null; st.shot = -1; st.ease = 14;
     goal.az = cur.az; goal.el = cur.el; goal.dist = cur.dist; goal.t.copy(cur.t); goal.fov = cur.fov;
+    freeZoom = cur.dist / portrait();
     Fx.emit('cam', 'free');
   }
   const orbit = (dx, dy) => { toFree(); goal.az -= dx * 0.0062; goal.el = clamp(goal.el + dy * 0.0048, -8 * DEG, 84 * DEG); };
-  const zoom = k => { toFree(); goal.dist = clamp(goal.dist * k, 1.05, 60); };
+  const zoom = k => {
+    toFree();
+    goal.dist = clamp(freeZoom * portrait() * k, 1.05, 60);
+    freeZoom = goal.dist / portrait();
+  };
   const pan = (dx, dy) => { toFree(); const k = goal.dist * 0.0016; goal.t.y = clamp(goal.t.y + dy * k, 0.1, 3); goal.t.x = clamp(goal.t.x + dx * k * Math.sin(goal.az) * -1, -2.5, 2.5); goal.t.z = clamp(goal.t.z + dx * k * Math.cos(goal.az), -2, 2); };
   return { PRESET, st, cur, goal, set, update, init, orbit, zoom, pan, portrait };
 })();

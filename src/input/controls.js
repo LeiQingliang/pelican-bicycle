@@ -83,7 +83,7 @@ const RideControl = (() => {
     st.brake=damp(st.brake,st.parked ? 1 : Math.max(0,-st.inputDrive),22,dt);
   }
   addEventListener('blur',clear);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) clear();});
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) clear(); });
   Fx.on('pause',clear);
   Fx.on('rideMode', () => { pulseTime = 0; });
   return {setMode:Rider.setMode, get mode(){return st.mode;}, action, axis, release, clear, update, effort, tapTurn};
@@ -94,7 +94,7 @@ const Input = (() => {
   const ray = new THREE.Ray(), L = new THREE.Ray(), v1 = V(), v2 = V(), v3 = V(), inv = new Matrix4();
   const hoverPoint = { x: 0, y: 0 };
   let hover = null, ownsWings = false;
-  const ready = () => document.body.classList.contains('ready');
+  const ready = () => sceneAvailable() && document.body.classList.contains('ready');
   el.style.touchAction = 'none';
   const sphere = (c, r) => { v1.subVectors(c, L.origin); const b = v1.dot(L.direction), d = v1.lengthSq() - b * b; return d < r * r && b > 0 ? b - Math.sqrt(r * r - d) : Infinity; };
   const capsule = (a, b, r) => { const p = v2, s = L.distanceSqToSegment(a, b, p, v3); return s < r * r ? L.origin.distanceTo(p) - r * 0.5 : Infinity; };
@@ -230,7 +230,7 @@ const Input = (() => {
     }
   });
   addEventListener('blur', resetInput);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });
+  sceneActivity.addEventListener('change', () => { if (!sceneAvailable()) resetInput(); });
   function readKeyboard() {
     const held=(a,b) => Number(keys.has(a)||keys.has(b));
     const turn = held('KeyD','ArrowRight') - held('KeyA','ArrowLeft');

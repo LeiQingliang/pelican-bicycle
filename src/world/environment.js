@@ -19,12 +19,19 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.appendChild(renderer.domElement);
-let contextLost = false, started = false;
+let contextLost = false, started = false, pageAway = false;
+const sceneActivity = new EventTarget();
+const sceneAvailable = () => !contextLost && !pageAway && !document.hidden;
+const notifySceneActivity = () => sceneActivity.dispatchEvent(new Event('change'));
+document.addEventListener('visibilitychange', notifySceneActivity);
+window.addEventListener('pagehide', () => { pageAway = true; notifySceneActivity(); });
+window.addEventListener('pageshow', () => { pageAway = false; notifySceneActivity(); });
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   contextLost = true;
   renderer.setAnimationLoop(null);
   showRenderIssue('图形连接已中断。恢复连接后将继续本次骑行。');
+  notifySceneActivity();
 });
 canvas.addEventListener('webglcontextrestored', () => {
   if (!started) { location.reload(); return; }
@@ -40,8 +47,9 @@ canvas.addEventListener('webglcontextrestored', () => {
     // Restore GPU resources without advancing the ride or resetting its controls.
     renderer.render(scene, camera);
     showScene();
-    syncLoop();
+    notifySceneActivity();
   } catch (error) {
+    contextLost = true;
     console.error(error);
     showRenderIssue('图形连接已恢复，但场景需要重新载入。');
   }
