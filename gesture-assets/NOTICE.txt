@@ -12,3 +12,6 @@ https://huggingface.co/litert-community/MediaPipe-GestureRecognizer
 
 See LICENSE.txt for the upstream Apache License and third-party notices.
 hand-engine.mjs and hand-worker.js integrate these components with the game.
+download.mjs and packs.mjs load byte-for-byte verified copies of the model and
+WASM. The files in packed/ are gzip-compressed, partitioned representations of
+these original assets.

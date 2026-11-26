@@ -1,4 +1,5 @@
 import { FilesetResolver, GestureRecognizer } from './vision_bundle.mjs';
+import { loadModelFiles } from './download.mjs';
 
 // The classifier can label the back of an open hand as "None". Its detected
 // finger joints still give an orientation-independent test for an extended palm.
@@ -14,12 +15,19 @@ function extendedPalm(points) {
   return straight.length === 4;
 }
 
-export async function createHandEngine() {
+export async function createHandEngine(progress = () => {}, signal) {
   const wasmRoot = new URL('./wasm/', import.meta.url);
   const fileset = await FilesetResolver.forVisionTasks(wasmRoot.href.replace(/\/$/, ''));
+  const simd = !fileset.wasmBinaryPath.includes('nosimd');
+  let binary;
+  try { binary = await loadModelFiles(simd,progress,signal); }
+  catch { throw Error('gesture-download'); }
+  if (signal?.aborted) throw new DOMException('Cancelled','AbortError');
+  const wasmURL = URL.createObjectURL(new Blob([binary.wasm],{type:'application/wasm'}));
+  fileset.wasmBinaryPath = wasmURL;
   const options = {
     baseOptions: {
-      modelAssetPath: new URL('./gesture_recognizer.task', import.meta.url).href,
+      modelAssetBuffer: binary.model,
       delegate: 'CPU'
     },
     runningMode: 'VIDEO',
@@ -29,7 +37,9 @@ export async function createHandEngine() {
     minTrackingConfidence: 0.55
   };
   if (typeof document === 'undefined') options.canvas = new OffscreenCanvas(16, 16);
-  const model = await GestureRecognizer.createFromOptions(fileset, options);
+  let model;
+  try { model = await GestureRecognizer.createFromOptions(fileset, options); }
+  finally { URL.revokeObjectURL(wasmURL); }
   return {
     read(frame, timestamp) {
       const result = model.recognizeForVideo(frame, timestamp);

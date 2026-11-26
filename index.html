@@ -236,7 +236,7 @@ body:not(.bare) #stopSensors {display:none}
       <div class="sensor-section">
         <div class="sensor-row"><h3>摄像头手势</h3><button type="button" id="gestureToggle" aria-pressed="false">开启手势</button></div>
         <p>张开手掌，向镜像画面的左、右移动来转向。握拳刹车，竖起拇指加力。</p>
-        <p class="sensor-note">首次开启会加载手部识别模型。摄像画面仅在本机处理。</p>
+        <p class="sensor-note">首次开启需加载手势模型和识别程序，支持压缩的浏览器约需下载 10 MB。摄像画面仅在本机处理。</p>
         <p id="gestureState" class="device-state" role="status">未开启</p>
         <a href="https://leiqingliang.github.io/pelican-bicycle/" target="_blank" rel="noopener noreferrer" id="playOnline" hidden>在在线版使用摄像头 ↗</a>
       </div>
@@ -8709,21 +8709,35 @@ const GestureControl = (() => {
     }
     RideControl.axis('gesture', turn, drive); message(hint);
   }
+  function loadProgress(s, event) {
+    if (s !== active) return;
+    clearTimeout(s.loadTimeout);
+    s.loadTimeout = setTimeout(() => {
+      if (s === active) stop('手势模型长时间没有进展，请检查网络后重试');
+    }, 95000);
+    if (event.stage === 'transfer') {
+      const pct = Math.min(100,Math.floor(100*event.bytes/event.total));
+      const received=(event.bytes/1048576).toFixed(1),total=(event.total/1048576).toFixed(1);
+      message((event.retry ? '正在重试下载' : '正在加载手势')+' · '+received+' / '+total+' MiB（'+pct+'%）');
+    } else if (event.stage === 'prepare') message('手势资源已下载，正在校验并启动识别');
+    else message('正在连接手势资源…');
+  }
   function workerReady(s) {
     return new Promise((resolve, reject) => {
-      const worker = s.worker = new Worker(new URL('hand-worker.js', base));
+      const worker = s.worker = new Worker(new URL('hand-worker.js?v=2', base));
       let ready = false;
-      const fail = () => {
+      const fail = reason => {
         if (s !== active) return;
         if (ready) stop('手势识别中断，请重新开启');
-        else reject(new Error('worker'));
+        else reject(new Error(reason || 'worker'));
       };
       s.abort.signal.addEventListener('abort', () => reject(new Error('cancelled')), {once:true});
       worker.onerror = e => { e.preventDefault(); fail(); };
       worker.onmessage = ({data}) => {
         if (s !== active) return;
         if (data.type === 'ready') { ready = true; resolve(); }
-        else if (data.type === 'error') fail();
+        else if (data.type === 'progress') loadProgress(s,data.event);
+        else if (data.type === 'error') fail(data.reason);
         else if (data.type === 'result') showHand(s, data.hand, data.time);
       };
       worker.postMessage({type:'init'});
@@ -8732,15 +8746,16 @@ const GestureControl = (() => {
   async function loadEngine(s) {
     if (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try { await workerReady(s); return; }
-      catch {
+      catch(error) {
         s.worker?.terminate(); s.worker = null;
         if (s !== active) return;
+        if (error.message === 'gesture-download') throw error;
       }
     }
     // Older browsers can run the same detector on a throttled main-thread loop.
-    const {createHandEngine} = await import(new URL('hand-engine.mjs', base));
+    const {createHandEngine} = await import(new URL('hand-engine.mjs?v=2', base));
     if (s !== active) return;
-    const engine = await createHandEngine();
+    const engine = await createHandEngine(event=>loadProgress(s,event),s.abort.signal);
     if (s === active) s.engine = engine;
     else engine.close();
   }
@@ -8792,10 +8807,7 @@ const GestureControl = (() => {
       video.muted = true; video.playsInline = true; video.hidden = false;
       video.srcObject = stream; await video.play();
       if (s !== active) return;
-      deviceReady = true; message('正在载入本地手势模型…');
-      s.loadTimeout = setTimeout(() => {
-        if (s === active) stop('手势模型载入超时，请检查网络后重试');
-      }, 90000);
+      deviceReady = true; loadProgress(s,{stage:'connect'});
       await loadEngine(s);
       clearTimeout(s.loadTimeout);
       if (s !== active) return;
@@ -8886,7 +8898,9 @@ const GestureControl = (() => {
   const state = byId('gestureState');
   new MutationObserver(() => {
     const hint = state.textContent;
-    byId('liveGesture').textContent = hint.includes(' · ') ? hint : '手势镜像';
+    const percent = hint.match(/\d+\s*%/);
+    const loading = percent ? '载入 ' + percent[0] : '准备中';
+    byId('liveGesture').textContent = /下载|加载|载入|校验/.test(hint) ? loading : hint.includes(' · ') ? hint : '手势镜像';
     if (active(gesture) && !byId('sensorPanel').hidden) return;
     if (!active(gesture) && byId('sensorPanel').hidden && /失败|超时|断开|未获得/.test(hint)) UI.say(hint);
   }).observe(state,{childList:true,subtree:true,characterData:true});
