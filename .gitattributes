@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.bin binary
+*.wasm binary
+*.task binary
+*.jpg binary
+*.png binary
+*.webp binary
+vendor/three.r187.js -whitespace

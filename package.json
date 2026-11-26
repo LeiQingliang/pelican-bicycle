@@ -1,0 +1,10 @@
+{
+  "name": "pelican-bicycle",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/browser.test.cjs tests/landmarks.test.cjs tests/sensors.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.57.0"
+  }
+}

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#163b35">
+<title>鹈鹕环岛</title>
+<meta name="description" content="骑着红色自行车沿海岸巡航，也可以驶入草地，去找海角灯塔、栈桥和薰衣草田。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="鹈鹕环岛">
+<meta property="og:description" content="骑着红色自行车沿海岸巡航，也可以驶入草地，去找海角灯塔、栈桥和薰衣草田。">
+<meta property="og:url" content="https://leiqingliang.github.io/pelican-bicycle/">
+<meta property="og:image" content="https://leiqingliang.github.io/pelican-bicycle/preview.jpg">
+<meta property="og:image:alt" content="系着围巾的鹈鹕，骑着红色自行车探索海岛。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="{{ICON}}">
+{{STYLES}}
+</head>
+<body>
+<noscript><style>#loader .load-card, #ui {display:none!important} .js-note {display:block;position:fixed;z-index:20;bottom:24px;left:5vw;max-width:90vw;padding:16px;background:#fbf4e3;color:#183d38;border-radius:12px}</style><p class="js-note">鹈鹕环岛 · 启用 JavaScript 即可骑行。</p></noscript>
+<main id="stage" aria-label="三维骑行场景"><span class="sr">一只系着蓝色围巾的鹈鹕，骑着自行车沿海岸公路前行。</span></main>
+<div id="ui" inert>
+  <header class="hud">
+    <h1 aria-label="鹈鹕环岛"><button type="button" id="bRoute" class="route-head" aria-expanded="false" aria-controls="routePanel" aria-label="查看环岛路线" title="查看环岛路线">
+      <canvas id="miniMap" width="128" height="128" aria-hidden="true"></canvas>
+      <span class="ride-title"><strong>鹈鹕环岛</strong><span class="location"><span id="sPlace">棕榈海滩</span><i></i><span id="sLap">第 1 圈</span></span></span>
+      <span class="route-chevron glyph" data-icon="down" aria-hidden="true"></span>
+    </button></h1>
+    <div class="metrics" aria-label="骑行仪表">
+      <div class="speed"><span class="sr">时速</span><strong id="sSpeed">0.0</strong><small>km/h</small></div>
+      <dl><div><dt>里程</dt><dd><span id="sDist">0.00</span> <small>km</small></dd></div><div><dt>踏频</dt><dd><span id="sRpm">0</span> <small id="rpmUnit">rpm</small></dd></div><div><dt>坡度</dt><dd id="sGrade">0%</dd></div><div><dt>接鱼</dt><dd><span id="sFish">0</span> 尾</dd></div></dl>
+    </div>
+    <div class="ride-strip">
+      <div class="ride-switch" role="group" aria-label="骑行模式">
+        <button type="button" id="routeMode" aria-pressed="true" title="沿公路巡航 (R)">巡航</button>
+        <button type="button" id="freeMode" aria-pressed="false" title="自由掌舵，探索海岛">自由骑行</button>
+      </div>
+      <button type="button" id="sensorMenu" aria-controls="sensorPanel" aria-expanded="false"><i aria-hidden="true"></i>语音与手势</button>
+    </div>
+    <section id="sensorPanel" class="pop sensor-panel" aria-label="语音与手势" hidden>
+      <div class="pop-title"><h2>语音与手势</h2><button class="close" type="button" data-close aria-label="关闭设置">×</button></div>
+      <div class="sensor-section">
+        <div class="sensor-row"><h3>中文语音</h3><button type="button" id="voiceToggle" aria-pressed="false">开启语音</button></div>
+        <p>一次说一个口令，如“左转”或“刹车”。浏览器可能将音频发送给其语音识别服务。</p>
+        <details class="voice-guide"><summary>查看中文口令</summary><p>左转、右转、回正、加速、减速、刹车、起步、掉头。<br>自由骑行、回到公路、暂停、继续。<br>按铃、展翅、收翅、抛鱼、切换机位、关闭语音。</p></details>
+        <p id="voiceState" class="device-state" role="status">未开启</p>
+      </div>
+      <div class="sensor-section">
+        <div class="sensor-row"><h3>摄像头手势</h3><button type="button" id="gestureToggle" aria-pressed="false">开启手势</button></div>
+        <p>将手移向镜像画面左、右侧转向，居中直行。张掌掌舵，握拳刹车，竖拇指加力，转弯时也能加速或刹车。</p>
+        <p class="sensor-note">首次开启需加载手势模型和识别程序，支持压缩的浏览器约需下载 10 MB。摄像画面仅在本机处理。</p>
+        <p id="gestureState" class="device-state" role="status">未开启</p>
+        <a href="https://leiqingliang.github.io/pelican-bicycle/" target="_blank" rel="noopener noreferrer" id="playOnline" hidden>在在线版使用摄像头 ↗</a>
+      </div>
+    </section>
+
+    <section id="routePanel" class="pop map-pop" hidden aria-label="环岛路线">
+      <div class="pop-title"><h2>环岛路线</h2><span id="routeLength"></span><button class="close" type="button" data-close aria-label="关闭环岛路线">×</button></div>
+      <canvas id="routeMap" width="648" height="370" role="img" aria-label="环岛路线图，橙色箭头标示位置与车头朝向，金色外环标示目的地"></canvas>
+      <p class="next-stop"><span>下一处地标</span><strong id="nextName"></strong><span id="nextDist"></span></p>
+      <section class="landmarks" aria-labelledby="landmarkTitle">
+        <div class="landmark-heading"><h3 id="landmarkTitle">探访手记</h3><span id="stampCount"></span></div>
+        <p id="stampHint">点选目的地，骑到地标附近即可点亮。</p>
+        <div id="stampList" role="group" aria-label="选择或取消目的地" aria-describedby="stampHint"></div>
+      </section>
+    </section>
+  </header>
+  <nav class="corner" aria-label="场景控制">
+    <button type="button" id="bSound" aria-pressed="false" aria-label="环境声音" title="开启声音 (M)"><span class="glyph" data-icon="mute"></span></button>
+    <button type="button" id="bPause" aria-pressed="false" aria-label="暂停骑行" title="暂停骑行 (P)"><span class="glyph" data-icon="pause"></span></button>
+    <button type="button" id="bHelp" aria-expanded="false" aria-controls="help" aria-label="操作指南" title="操作指南"><span class="glyph" data-icon="help"></span></button>
+    <button type="button" id="bHide" aria-label="隐藏界面" title="隐藏界面 (H)"><span class="glyph" data-icon="hide"></span></button>
+    <section id="help" class="pop help-pop" hidden aria-label="操作指南">
+      <div class="pop-title"><h2>操作指南</h2><button class="close" type="button" data-close aria-label="关闭操作指南">×</button></div>
+      <dl class="guide touch-guide">
+        <div><dt>骑行</dt><dd>拖动左下摇杆转向。向上推加速，向下拉刹车，斜推可边转弯边加速。</dd></div>
+        <div><dt>探索</dt><dd>点「自由骑行」驶离公路，点「巡航」回到公路。点左上角的小地图查看地标。</dd></div>
+        <div><dt>镜头</dt><dd>在场景中单指拖动环绕，双指捏合缩放。点底部机位按钮切换视角。</dd></div>
+        <div><dt>互动</dt><dd>点「抛鱼」喂鹈鹕，点「展翅」展开或收起翅膀。点海面可唤鱼。</dd></div>
+      </dl><dl class="guide key-guide"><div><dt>观察</dt><dd>拖动环绕，滚轮或双指缩放。右键拖动或双指平移。</dd></div>
+      <div><dt>骑行</dt><dd><kbd>W</kbd> 加力，<kbd>S</kbd> 刹车。长按 <kbd>A</kbd>、<kbd>D</kbd> 转向。触屏摇杆上推加力、下拉刹车。</dd></div>
+      <div><dt>探索</dt><dd>选择「自由骑行」可驶离公路。<kbd>U</kbd> 调头，<kbd>X</kbd> 刹停，<kbd>R</kbd> 回公路。</dd></div>
+      <div><dt>互动</dt><dd>按住空格展翅。<kbd>F</kbd> 抛鱼，<kbd>B</kbd> 按铃，<kbd>G</kbd> 逗它。点海面可唤鱼。</dd></div>
+      <div><dt>镜头</dt><dd><kbd>1–8</kbd> 选机位。<kbd>Shift</kbd> 加方向键环绕，<kbd>+</kbd>、<kbd>−</kbd> 缩放。</dd></div>
+      <div><dt>播放</dt><dd><kbd>P</kbd> 暂停，<kbd>T</kbd> 慢放，<kbd>M</kbd> 声音，<kbd>H</kbd> 隐藏界面。</dd></div></dl>
+      <nav class="help-links" aria-label="下载与反馈">
+        <a id="offlineDownload" href="downloads/pelican-bicycle.zip" download="pelican-bicycle.zip">下载完整离线版</a>
+        <a href="https://github.com/LeiQingliang/pelican-bicycle/issues" target="_blank" rel="noopener noreferrer">反馈问题<span class="sr">（在新标签页打开 GitHub）</span></a>
+      </nav>
+    </section>
+  </nav>
+  <div id="steeringDeck" aria-label="骑行操纵杆">
+    <div id="rideStick" tabindex="0" role="group" aria-label="骑行摇杆。左右转向，上推加力，下拉刹车。键盘可用方向键。" title="左右转向，上推加力，下拉刹车">
+      <span class="pad-mark north" aria-hidden="true">⌃</span><span class="pad-mark south" aria-hidden="true">⌃</span>
+      <span class="pad-mark west" aria-hidden="true">⌃</span><span class="pad-mark east" aria-hidden="true">⌃</span>
+      <i id="stickThumb" aria-hidden="true"></i>
+    </div>
+    <button id="rideTurn" type="button" title="自由骑行中调头 (U)">调头</button>
+  </div>
+
+  <footer class="dock" aria-label="骑行控制台">
+    <div class="camera-slot">
+      <button id="bCamera" class="camera-btn" type="button" aria-label="选择机位" aria-expanded="false" aria-controls="cameraPanel"><span class="glyph" data-icon="camera"></span><span id="camName">侧拍</span><span class="glyph toggle-icon" data-icon="up"></span></button>
+      <section class="pop camera-pop" id="cameraPanel" hidden aria-label="机位选择"><div class="pop-title"><h2>机位</h2><span>1 – 8</span><button class="close" type="button" data-close aria-label="关闭机位选择">×</button></div><div id="cams" role="group" aria-label="选择机位"></div></section>
+    </div>
+    <div class="sliders">
+      <label class="sl" for="rEffort"><span class="sl-label"><span>踩踏力度</span><output id="oEffort" for="rEffort" aria-live="off">巡航</output></span><input id="rEffort" type="range" min="0" max="100" value="55" aria-label="踩踏力度"></label>
+      <label class="sl day" for="rTime"><span class="sl-label"><span>岛上时刻</span><output id="oTime" for="rTime" aria-live="off">17:12</output></span><input id="rTime" type="range" min="0" max="1439" value="1032" aria-label="岛上时刻"></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="action primary" id="bFeed" title="抛一条鱼 (F)"><span class="glyph" data-icon="fish"></span>抛鱼</button>
+      <button type="button" class="action neutral" id="bWing" aria-pressed="false" title="展开或收起翅膀"><span class="glyph" data-icon="feather"></span>展翅</button>
+      <button type="button" class="action more" id="bMore" aria-label="更多操作" aria-expanded="false" aria-controls="morePanel" title="更多操作"><span class="glyph" data-icon="sliders"></span><span class="compact-more">更多</span></button>
+      <section class="pop more-pop" id="morePanel" hidden aria-label="更多操作">
+        <div class="pop-title"><h2>更多操作</h2><button class="close" type="button" data-close aria-label="关闭更多操作">×</button></div>
+        <div class="more-grid"><button id="bBell" type="button">按铃<kbd>B</kbd></button><button id="bHonk" type="button">逗它<kbd>G</kbd></button>
+        <button id="bLeft" type="button">向左转<kbd>A</kbd></button><button id="bRight" type="button">向右转<kbd>D</kbd></button>
+        <button id="bPaint" type="button">换车漆<kbd>V</kbd></button><button id="bSlow" type="button" aria-pressed="false">¼ 慢放<kbd>T</kbd></button>
+        <button id="bDay" type="button" aria-pressed="false">自动昼夜</button><button id="bQuality" type="button">画质 <span id="qValue">自动</span></button></div><dl class="compact-readings" aria-label="骑行数据"></dl>
+      </section>
+    </div>
+  </footer>
+</div>
+<aside id="gesturePreview" aria-label="前置摄像头镜像预览" hidden>
+  <video id="gestureVideo" playsinline muted autoplay disablepictureinpicture hidden></video>
+  <div class="preview-footer"><span id="liveGesture">手势镜像</span><button type="button" id="closeGesture" aria-label="关闭摄像头手势">关闭</button></div>
+</aside>
+<button type="button" id="stopSensors" hidden>关闭语音与手势</button>
+
+<button type="button" id="bShow" title="显示界面 (H)"><span class="glyph" data-icon="show"></span>显示界面</button>
+<div id="tip" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div>
+<div id="loader">
+  <div class="load-card"><h1>鹈鹕环岛</h1><p id="loadTxt" role="status">正在载入海岛…</p><div id="loadBar" aria-hidden="true"></div><div id="loadActions"></div></div>
+</div>
+
+{{RENDERER}}
+{{GAME}}
+</body>
+</html>

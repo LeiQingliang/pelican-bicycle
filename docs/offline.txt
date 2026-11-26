@@ -1,0 +1,14 @@
+鹈鹕环岛
+
+解压后，用支持 WebGL 2 的浏览器打开 index.html 即可骑行。
+长按 A、D 掌舵，W 加速，S 刹车。触屏使用左下摇杆。左上小地图可以选目的地、查看探访手记。
+
+本机摄像头手势需要保留 gesture-assets 目录。安装了 Python 的电脑可在解压目录运行
+
+  python -m http.server 8000 --bind 127.0.0.1
+
+然后访问 http://localhost:8000/。语音可用性取决于浏览器的中文识别服务。
+摄像头只在手动开启后工作，视频帧在设备上处理。探访记录保存在当前浏览器。
+
+在线骑行　https://leiqingliang.github.io/pelican-bicycle/
+项目源码　https://github.com/LeiQingliang/pelican-bicycle
